@@ -46,6 +46,7 @@ namespace Warfare
                 starter.AddBehavior(CohesionBoostBehavior = new CohesionBoostBehavior());
                 starter.AddBehavior(ContractBehavior = new ContractBehavior());
                 starter.AddBehavior(MercenaryBehavior =new MercenaryBehavior());
+                starter.AddBehavior(new MercenaryDiagnosticsBehavior());
                 starter.AddBehavior(StrategyBehavior = new StrategyBehavior());
                 starter.AddModel(new WarfareArmyManagementCalculationModel(GetModel<ArmyManagementCalculationModel>(starter)));
                 starter.AddModel(new WarfareTargetScoreCalculatingModel(GetModel<TargetScoreCalculatingModel>(starter)));
@@ -64,14 +65,16 @@ namespace Warfare
             return default!;
         }
 
-        public static void Log(string message)
+        public static void Log(string message) => Log(message, "Warfare.txt");
+
+        public static void Log(string message, string fileName)
         {
             string text = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), "Mount and Blade II Bannerlord", "Logs");
             if (!Directory.Exists(text))
             {
                 Directory.CreateDirectory(text);
             }
-            string path = System.IO.Path.Combine(text, "Warfare.txt");
+            string path = System.IO.Path.Combine(text, fileName);
             using (StreamWriter streamWriter = new StreamWriter(path, true))
             {
                 streamWriter.WriteLine("[" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "] " + message);

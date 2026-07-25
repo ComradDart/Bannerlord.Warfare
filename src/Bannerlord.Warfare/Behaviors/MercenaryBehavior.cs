@@ -8,6 +8,7 @@ using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.CampaignBehaviors;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Party.PartyComponents;
+using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
@@ -29,6 +30,65 @@ namespace Warfare.Behaviors
             CampaignEvents.DailyTickClanEvent.AddNonSerializedListener(this, OnDailyTickClan);
             CampaignEvents.BeforeHeroKilledEvent.AddNonSerializedListener(this, OnBeforeHeroKilled);
             CampaignEvents.OnClanLeaderChangedEvent.AddNonSerializedListener(this, OnClanLeaderChanged);
+            CampaignEvents.OnGameLoadFinishedEvent.AddNonSerializedListener(this, HealOrphanedMercenaryParties);
+        }
+        // Repairs saves created before the duplicate-party fix: finds leaderless minor-faction
+        // "ghost" parties, merges their troops into the clan's smallest led party (preserving
+        // strength), then removes the empty ghost. Idempotent — a no-op on already-clean games.
+        private void HealOrphanedMercenaryParties()
+        {
+            int healed = 0;
+            foreach (Clan clan in Clan.NonBanditFactions.Where(c => c != null && c.IsMinorFaction && c != Clan.PlayerClan && !c.IsEliminated).ToList())
+            {
+                List<MobileParty> ghosts = clan.WarPartyComponents
+                    .Where(w => w.MobileParty != null && w.MobileParty.IsActive && w.MobileParty.LeaderHero == null && w.MobileParty.Army == null && w.MobileParty.MapEvent == null && w.MobileParty.SiegeEvent == null)
+                    .Select(w => w.MobileParty).ToList();
+                foreach (MobileParty ghost in ghosts)
+                {
+                    try
+                    {
+                        MobileParty target = clan.WarPartyComponents
+                            .Where(w => w.MobileParty != null && w.MobileParty.IsActive && w.MobileParty.LeaderHero != null && w.MobileParty != ghost)
+                            .Select(w => w.MobileParty)
+                            .OrderBy(p => p.MemberRoster.TotalManCount)
+                            .FirstOrDefault();
+                        if (target != null)
+                        {
+                            foreach (TroopRosterElement el in ghost.MemberRoster.GetTroopRoster().ToList())
+                            {
+                                if (el.Character != null && !el.Character.IsHero && el.Number > 0)
+                                {
+                                    target.MemberRoster.AddToCounts(el.Character, el.Number);
+                                }
+                            }
+                            foreach (TroopRosterElement el in ghost.PrisonRoster.GetTroopRoster().ToList())
+                            {
+                                if (el.Character != null && !el.Character.IsHero && el.Number > 0)
+                                {
+                                    target.PrisonRoster.AddToCounts(el.Character, el.Number);
+                                }
+                            }
+                        }
+                        if (Settings.Current.Logging)
+                        {
+                            SubModule.Log("HEAL clan='" + clan.Name + "' ghost='" + ghost.Name + "'[members=" + ghost.MemberRoster.TotalManCount + "] mergedInto='" + (target?.Name?.ToString() ?? "none(disbanded)") + "'", "WarfareMerc.txt");
+                        }
+                        DestroyPartyAction.Apply(null, ghost);
+                        healed++;
+                    }
+                    catch (System.Exception e)
+                    {
+                        if (Settings.Current.Logging)
+                        {
+                            SubModule.Log("HEAL_ERROR clan='" + clan.Name + "' ghost='" + (ghost?.Name?.ToString() ?? "?") + "' " + e.Message, "WarfareMerc.txt");
+                        }
+                    }
+                }
+            }
+            if (Settings.Current.Logging && healed > 0)
+            {
+                SubModule.Log("HEAL_SUMMARY orphanedPartiesHealed=" + healed, "WarfareMerc.txt");
+            }
         }
         public void ChangeClanName(Clan clan)
         {
@@ -68,10 +128,32 @@ namespace Warfare.Behaviors
                             hero.Gold = 0;
                             GiveGoldAction.ApplyBetweenCharacters(null, hero, GetStartingGold());
                         }
+                        // FIX: Only create a party for a hero who does not already lead one.
+                        // The original code called CreateLordParty unconditionally, which pulled the
+                        // hero into a fresh (near-empty) party and orphaned his existing vanilla party
+                        // into a leaderless, uncapturable "ghost" that kept all its troops. That single
+                        // line was the root cause of the mercenary bugs (endless capture loop, no
+                        // post-battle dialogue, 1-hero armies, troopless respawns).
+                        if (hero.PartyBelongedTo != null)
+                        {
+                            if (hero.PartyBelongedTo.IsActive)
+                            {
+                                hero.PartyBelongedTo.SetMoveModeHold();
+                            }
+                            if (Settings.Current.Logging)
+                            {
+                                SubModule.Log("NEWGAME_KEEP clan='" + clan.Name + "' hero=" + hero.Name + " keptExisting='" + hero.PartyBelongedTo.Name + "'[members=" + hero.PartyBelongedTo.MemberRoster.TotalManCount + "]", "WarfareMerc.txt");
+                            }
+                            continue;
+                        }
                         Settlement settlement = clan.HomeSettlement;
                         CampaignVec2 centerPosition = NavigationHelper.FindReachablePointAroundPosition(settlement.GatePosition, MobileParty.NavigationType.Default, 250f, 25f);
                         MobileParty party = LordPartyComponent.CreateLordParty(hero.CharacterObject.StringId, hero, centerPosition, 3f, settlement, hero);
                         party.SetMoveModeHold();
+                        if (Settings.Current.Logging)
+                        {
+                            SubModule.Log("NEWGAME_CREATE clan='" + clan.Name + "' hero=" + hero.Name + " createdParty='" + party.Name + "'[members=" + party.MemberRoster.TotalManCount + "]", "WarfareMerc.txt");
+                        }
                     }
                     if (!Settings.Current.MaintainVanillaBanners)
                     {
@@ -119,6 +201,15 @@ namespace Warfare.Behaviors
                         foreach (Hero hero in clan.Heroes)
                         {
                             GiveGoldAction.ApplyBetweenCharacters(null, hero, GetStartingGold());
+                            // FIX: don't duplicate a party the hero already leads (see main loop above).
+                            if (hero.PartyBelongedTo != null)
+                            {
+                                if (hero.PartyBelongedTo.IsActive)
+                                {
+                                    hero.PartyBelongedTo.SetMoveModeHold();
+                                }
+                                continue;
+                            }
                             MobileParty party = LordPartyComponent.CreateLordParty(hero.CharacterObject.StringId, hero, centerPosition, 3f, settlement, hero);
                             party.SetMoveModeHold();
                         }
@@ -180,11 +271,19 @@ namespace Warfare.Behaviors
                 return;
             }
             int limit = newGame ? clan.GetRosterLimit() - clan.GetRosterSize() : MathF.Min(clan.GetRosterLimit() - clan.GetRosterSize(), 10 + (int)Campaign.Current.Models.CampaignTimeModel.CampaignStartTime.ElapsedSeasonsUntilNow);
+            if (Settings.Current.Logging)
+            {
+                SubModule.Log("igday=" + (int)CampaignTime.Now.ToDays + " RECRUIT_ENTER clan='" + clan.Name + "' newGame=" + newGame + " rosterSize=" + clan.GetRosterSize() + " rosterLimit=" + clan.GetRosterLimit() + " limit=" + limit + " warParties=" + clan.WarPartyComponents.Count(), "WarfareMerc.txt");
+            }
             for (int i = 0; i < limit; i++)
             {
                 IEnumerable<Hero> heroes = clan.WarPartyComponents.Where(x => (newGame || (x.Leader != null && x.Leader.IsActive && x.Leader.IsPartyLeader && x.MobileParty != null)) && x.MobileParty.IsActive && x.MobileParty.MapEvent == null && x.MobileParty.SiegeEvent == null).OrderBy(x => x.Party.NumberOfAllMembers).Select(x => x.Leader);
                 if (heroes.Count() < 1)
                 {
+                    if (Settings.Current.Logging)
+                    {
+                        SubModule.Log("igday=" + (int)CampaignTime.Now.ToDays + " RECRUIT_BAIL clan='" + clan.Name + "' reason=no-eligible-party (all parties null/inactive/in-mapevent/in-siege or leader not party-leader); queued", "WarfareMerc.txt");
+                    }
                     queue.Add(clan);
                     return;
                 }
