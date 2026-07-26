@@ -51,7 +51,7 @@ namespace Warfare.Notifications
             return (BesiegerFaction == faction && Village.Settlement.MapFaction == faction2) || (BesiegerFaction == faction2 && Village.Settlement.MapFaction == faction);
         }
 
-        public bool IsVisibleInEncyclopediaPageOf<T>(T obj) where T : MBObjectBase
+        public bool IsVisibleInEncyclopediaPageOf(MBObjectBase obj)
         {
             return obj == Party.Party.Owner || obj == Village.Settlement;
         }

@@ -10,22 +10,22 @@
         <DependedModule Id="Bannerlord.ButterLib" DependentVersion="v2.10.4" />
         <DependedModule Id="Bannerlord.MBOptionScreen" DependentVersion="v5.11.4" />
         <DependedModule Id="Bannerlord.UIExtenderEx" DependentVersion="v2.13.2" />
-        <DependedModule Id="Native" DependentVersion="vv1.4.5" />
-        <DependedModule Id="SandBoxCore" DependentVersion="vv1.4.5" />
-        <DependedModule Id="Sandbox" DependentVersion="vv1.4.5" />
-        <DependedModule Id="StoryMode" DependentVersion="vv1.4.5" />
+        <DependedModule Id="Native" DependentVersion="vv1.4.7" />
+        <DependedModule Id="SandBoxCore" DependentVersion="vv1.4.7" />
+        <DependedModule Id="Sandbox" DependentVersion="vv1.4.7" />
+        <DependedModule Id="StoryMode" DependentVersion="vv1.4.7" />
 	</DependedModules>
     <DependedModuleMetadatas>
         <DependedModuleMetadata id="Bannerlord.Harmony" order="LoadBeforeThis" version="v2.4.2" />
         <DependedModuleMetadata id="Bannerlord.ButterLib" order="LoadBeforeThis" version="v2.10.4" />
         <DependedModuleMetadata id="Bannerlord.MBOptionScreen" order="LoadBeforeThis" version="v5.11.4" />
         <DependedModuleMetadata id="Bannerlord.UIExtenderEx" order="LoadBeforeThis" version="v2.13.2" />
-        <DependedModuleMetadata id="Native" order="LoadBeforeThis" version="vv1.4.5.*" />
-        <DependedModuleMetadata id="SandBoxCore" order="LoadBeforeThis" version="vv1.4.5.*" />
-        <DependedModuleMetadata id="Sandbox" order="LoadBeforeThis" version="vv1.4.5.*" />
-        <DependedModuleMetadata id="StoryMode" order="LoadBeforeThis" version="vv1.4.5.*" />
-        <DependedModuleMetadata id="CustomBattle" order="LoadBeforeThis" version="vv1.4.5.*" optional="true" />
-        <DependedModuleMetadata id="BirthAndDeath" order="LoadBeforeThis" version="vv1.4.5.*" optional="true" />
+        <DependedModuleMetadata id="Native" order="LoadBeforeThis" version="vv1.4.7.*" />
+        <DependedModuleMetadata id="SandBoxCore" order="LoadBeforeThis" version="vv1.4.7.*" />
+        <DependedModuleMetadata id="Sandbox" order="LoadBeforeThis" version="vv1.4.7.*" />
+        <DependedModuleMetadata id="StoryMode" order="LoadBeforeThis" version="vv1.4.7.*" />
+        <DependedModuleMetadata id="CustomBattle" order="LoadBeforeThis" version="vv1.4.7.*" optional="true" />
+        <DependedModuleMetadata id="BirthAndDeath" order="LoadBeforeThis" version="vv1.4.7.*" optional="true" />
     </DependedModuleMetadatas>
     <SubModules>
         <SubModule>
