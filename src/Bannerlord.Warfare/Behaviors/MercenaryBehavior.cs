@@ -68,6 +68,19 @@ namespace Warfare.Behaviors
                             hero.Gold = 0;
                             GiveGoldAction.ApplyBetweenCharacters(null, hero, GetStartingGold());
                         }
+                        // Only create a party for a hero who does not already lead one. Calling
+                        // CreateLordParty unconditionally pulled a hero who already led a vanilla party
+                        // into a new (near-empty) party and orphaned the original into a leaderless,
+                        // uncapturable "ghost" that kept all its troops - the root cause of the broken
+                        // mercenary behaviour (no post-battle dialogue, 1-hero armies, endless capture loops).
+                        if (hero.PartyBelongedTo != null)
+                        {
+                            if (hero.PartyBelongedTo.IsActive)
+                            {
+                                hero.PartyBelongedTo.SetMoveModeHold();
+                            }
+                            continue;
+                        }
                         Settlement settlement = clan.HomeSettlement;
                         CampaignVec2 centerPosition = NavigationHelper.FindReachablePointAroundPosition(settlement.GatePosition, MobileParty.NavigationType.Default, 250f, 25f);
                         MobileParty party = LordPartyComponent.CreateLordParty(hero.CharacterObject.StringId, hero, centerPosition, 3f, settlement, hero);
@@ -119,6 +132,15 @@ namespace Warfare.Behaviors
                         foreach (Hero hero in clan.Heroes)
                         {
                             GiveGoldAction.ApplyBetweenCharacters(null, hero, GetStartingGold());
+                            // Don't duplicate a party the hero already leads (see the main loop above).
+                            if (hero.PartyBelongedTo != null)
+                            {
+                                if (hero.PartyBelongedTo.IsActive)
+                                {
+                                    hero.PartyBelongedTo.SetMoveModeHold();
+                                }
+                                continue;
+                            }
                             MobileParty party = LordPartyComponent.CreateLordParty(hero.CharacterObject.StringId, hero, centerPosition, 3f, settlement, hero);
                             party.SetMoveModeHold();
                         }
